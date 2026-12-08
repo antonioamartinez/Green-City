@@ -1,0 +1,24 @@
+# Weekly dependency updates, one grouped pull request per ecosystem.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: "/canopy_detection"
+    schedule:
+      interval: weekly
+    groups:
+      canopy-detection:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: "/deployment/greencityEc2"
+    schedule:
+      interval: weekly
+    groups:
+      deployment:
+        patterns: ["*"]
