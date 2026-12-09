@@ -1,4 +1,6 @@
-# Weekly dependency updates, one grouped pull request per ecosystem.
+# Weekly GitHub Actions updates in one grouped pull request.
+# Python packages are not updated here: the pinned requirements have no tests behind them,
+# so a bulk bump could break the pipeline without CI noticing. Update them by hand.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -7,18 +9,4 @@ updates:
       interval: weekly
     groups:
       actions:
-        patterns: ["*"]
-  - package-ecosystem: pip
-    directory: "/canopy_detection"
-    schedule:
-      interval: weekly
-    groups:
-      canopy-detection:
-        patterns: ["*"]
-  - package-ecosystem: pip
-    directory: "/deployment/greencityEc2"
-    schedule:
-      interval: weekly
-    groups:
-      deployment:
         patterns: ["*"]
