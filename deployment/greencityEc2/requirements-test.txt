@@ -1,5 +1,5 @@
 # What the web app smoke test needs on Linux. Versions match requirements.txt
-# where it lists the package; flask-cors and pytest are not in that file.
+# where it lists the package; flask-cors is not in that file.
 Flask==3.0.3
 Werkzeug==3.0.3
 flask-cors==6.0.1

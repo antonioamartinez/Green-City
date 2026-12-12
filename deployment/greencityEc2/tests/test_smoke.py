@@ -89,3 +89,10 @@ def test_filtered_trees_by_block(client):
 def test_filtered_trees_bad_requests(client):
     assert client.get("/api/get_filtered_trees").status_code == 400
     assert client.get("/api/get_filtered_trees?blockID=999&models=training").status_code == 404
+
+
+def test_filtered_trees_by_posted_polygon(client):
+    polygon = {"type": "Polygon", "coordinates": [BLOCK]}
+    response = client.post("/api/get_filtered_trees", json={"models": ["training"], "polygon": polygon})
+    assert response.status_code == 200
+    assert len(response.get_json()["training"]["features"]) == 2
