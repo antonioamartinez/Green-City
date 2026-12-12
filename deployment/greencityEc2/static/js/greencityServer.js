@@ -57,7 +57,10 @@ function updateInfoBox(feature, selectedPoints, numModel) {
     htmlOut += `Model Selected: ${numModel}<br>`;
     htmlOut += `Avg Tree Count: ${avgTreeCount.toFixed(0)}<br>`;
     htmlOut += `Density: ${avgDensity.toFixed(2)} (count/hectare)<br>`;
+    htmlOut += `Download trees: <a href="#" onclick="downloadSelectedTrees('geojson'); return false;">GeoJSON</a>`;
+    htmlOut += ` | <a href="#" onclick="downloadSelectedTrees('csv'); return false;">CSV</a><br>`;
     htmlOut += `</div><hr>`;
+    lastSelection = feature;
 
     // CO₂ (kg and tonnes)
     const totalCO2_kg = avgTreeCount * 10;
@@ -143,6 +146,50 @@ https://www.itreetools.org/documents/560/i-Tree_Canopy_Air_Pollutant_Removal_and
     */
 }
 
+
+// === Downloads ===
+// The area shown in the info box: a census block feature or the selection rectangle.
+let lastSelection = null;
+
+async function saveDownload(url, options, fallbackName) {
+    const response = await fetch(url, options);
+    if (!response.ok) {
+        console.error("Download failed:", await response.text());
+        alert("The download failed. Please try again.");
+        return;
+    }
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const match = disposition.match(/filename="([^"]+)"/);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = match ? match[1] : fallbackName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(link.href);
+}
+
+function downloadSelectedTrees(format) {
+    if (!lastSelection || activeModels.size === 0) return;
+    const body = { models: Array.from(activeModels), format };
+    const blockID = lastSelection.properties?.OBJECTID;
+    if (blockID !== undefined) {
+        body.blockID = blockID;
+    } else {
+        body.polygon = lastSelection.geometry;
+    }
+    return saveDownload(serverName + "api/download_trees", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+    }, `greencity_trees.${format}`);
+}
+
+function downloadReport(format) {
+    const params = new URLSearchParams({ format });
+    if (activeModels.size > 0) params.set("models", Array.from(activeModels).join(","));
+    return saveDownload(serverName + "api/report?" + params.toString(), {}, `greencity_block_report.${format}`);
+}
 
 // Get map view and map view selection
 const baseLayers = {

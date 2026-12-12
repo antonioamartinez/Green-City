@@ -106,6 +106,12 @@
                     <label><input type="radio" name="mapView" value="satellite" checked> Satellite</label>
                     <label><input type="radio" name="mapView" value="streets"> Streets</label>
                     <label><input type="radio" name="mapView" value="terrain"> Terrain</label>
+                    <hr>
+                        <div class="sidebarmenu">Downloads</div>
+                    <div class="infoText">Block report (shown layers, or all):<br>
+                        <a href="#" onclick="downloadReport('csv'); return false;">CSV</a> |
+                        <a href="#" onclick="downloadReport('geojson'); return false;">GeoJSON</a>
+                    </div>
                 </div>
                 <div id="infoBox">
                     <h4>Tree Benefits</h4>
