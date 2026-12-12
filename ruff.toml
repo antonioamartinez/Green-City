@@ -1,0 +1,5 @@
+# Lint for mistakes that break code: syntax errors, undefined names and
+# invalid comparisons. Style rules are off on purpose; the research scripts
+# were written before CI existed.
+[lint]
+select = ["E9", "F63", "F7", "F82"]

@@ -1,0 +1,12 @@
+# What the web app smoke test needs on Linux. Versions match requirements.txt
+# where it lists the package; flask-cors is not in that file.
+Flask==3.0.3
+Werkzeug==3.0.3
+flask-cors==6.0.1
+geopandas==1.1.0
+shapely==2.1.1
+pyproj==3.7.1
+pandas==2.2.2
+numpy==1.26.4
+requests==2.32.3
+pytest==8.3.5
