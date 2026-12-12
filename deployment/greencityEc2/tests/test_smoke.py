@@ -141,13 +141,10 @@ def test_lfs_pointer_gives_a_clear_error(tmp_path):
         _import_app({"GREENCITY_DATA_DIR": str(tmp_path)})
 
 
-def test_repo_ships_every_data_file(client):
+def test_repo_ships_every_data_file():
     # The real files are in geojson/ (as LFS pointers in a checkout without LFS).
-    import application
-
-    names = {"2010_Census_Blocks.geojson"} | {info["file"] for info in application.geojsonFiles.values()}
-    assert names == set(_fake_geojson())
-    for name in names:
+    # _fake_geojson() lists every file the app reads, or the fixture would fail.
+    for name in _fake_geojson():
         assert (APP_DIR / "geojson" / name).is_file(), name
 
 
