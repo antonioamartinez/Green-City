@@ -145,13 +145,14 @@ Each component installs and runs on its own.
 
 3. **Tree point detection (VGG-16):** run it in the Docker or Apptainer image described in [tree_point_prediction/README.md](tree_point_prediction/README.md).
 
-4. **Web app (Flask + Leaflet):**
+4. **Web app (Flask + Leaflet):** the map data (census blocks and the three tree layers) is in the repo, stored with [Git LFS](https://git-lfs.com), so pull it first.
    ```bash
+   git lfs pull --include="deployment/greencityEc2/geojson/*,deployment/greencityEc2/static/js/*"
    cd deployment/greencityEc2
    pip install -r requirements.txt
    python application.py
    ```
-   Open `http://localhost:5000`. Set `FLASK_DEBUG=1` to turn on the debugger.
+   Open `http://localhost:5000`. Set `FLASK_DEBUG=1` to turn on the debugger. The app needs about 1 GB of memory and takes around 10 seconds to load the data. To keep the data somewhere else, set `GREENCITY_DATA_DIR` to a folder or `GREENCITY_DATA_URL` to a web address that serves the same four file names.
 
 ---
 

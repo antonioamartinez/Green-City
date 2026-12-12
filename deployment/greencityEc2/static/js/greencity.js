@@ -1,5 +1,5 @@
-//const jsPath = "./../static/"
-const jsPath = "http://carolsun.top/210/srv/static/"
+// Per-model data scripts (training.js, baseline.js, ...) are served by this app.
+const jsPath = "/static/"
 
 const infoDict = {
     "co2": `A healthy tree absorbs approx. <strong>10 kg</strong> (22 lbs) of CO₂ per year<sup>[1]</sup>.<br>

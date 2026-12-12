@@ -192,6 +192,8 @@ tiles/
 *.tif
 *.tiff
 *.geojson
+# The web app's map data is kept, stored with Git LFS (see deployment/greencityEc2/.gitattributes)
+!deployment/greencityEc2/geojson/*.geojson
 *.csv
 
 # ─── Blob & Model Files ─────────────────────────────────────────────────
