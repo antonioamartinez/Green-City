@@ -1,12 +1,16 @@
 """Smoke test for the Flask web app.
 
-application.py downloads census blocks and model GeoJSON over HTTP when it is
-imported. The test swaps requests.get for a stub that serves one small block
-with a few trees in it, so it runs offline and checks the real routes.
+application.py loads the census blocks and model GeoJSON when it is imported,
+from geojson/ by default, from GREENCITY_DATA_DIR, or over HTTP from
+GREENCITY_DATA_URL. The tests write one small block with a few trees in it to
+a temporary folder, so they run offline and check the real routes.
 """
 
 import importlib
+import json
+import os
 import sys
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -45,20 +49,32 @@ def _fake_geojson():
     }
 
 
-@pytest.fixture(scope="module")
-def client():
-    data = _fake_geojson()
+APP_DIR = Path(__file__).resolve().parents[1]
 
-    def fake_get(url, *args, **kwargs):
-        name = url.rsplit("/", 1)[-1]
-        response = mock.Mock()
-        response.raise_for_status.return_value = None
-        response.json.return_value = data[name]
-        return response
 
+def _import_app(env):
+    """Import application.py fresh with the given data settings."""
     sys.modules.pop("application", None)
-    with mock.patch("requests.get", side_effect=fake_get):
-        application = importlib.import_module("application")
+    clean = {k: v for k, v in os.environ.items() if not k.startswith("GREENCITY_")}
+    with mock.patch.dict(os.environ, {**clean, **env}, clear=True):
+        return importlib.import_module("application")
+
+
+@pytest.fixture(scope="module")
+def data_dir(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("geojson")
+    for name, body in _fake_geojson().items():
+        (folder / name).write_text(json.dumps(body))
+    return folder
+
+
+@pytest.fixture(scope="module")
+def client(data_dir):
+    def no_network(*args, **kwargs):
+        raise AssertionError("the app should read local files, not the network")
+
+    with mock.patch("requests.get", side_effect=no_network):
+        application = _import_app({"GREENCITY_DATA_DIR": str(data_dir)})
     application.app.config["TESTING"] = True
     return application.app.test_client()
 
@@ -96,3 +112,47 @@ def test_filtered_trees_by_posted_polygon(client):
     response = client.post("/api/get_filtered_trees", json={"models": ["training"], "polygon": polygon})
     assert response.status_code == 200
     assert len(response.get_json()["training"]["features"]) == 2
+
+
+def test_data_url_loads_over_http():
+    data = _fake_geojson()
+    requested = []
+
+    def fake_get(url, *args, **kwargs):
+        requested.append(url)
+        response = mock.Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = data[url.rsplit("/", 1)[-1]]
+        return response
+
+    with mock.patch("requests.get", side_effect=fake_get):
+        application = _import_app({"GREENCITY_DATA_URL": "https://data.example/geojson/"})
+    assert sorted(requested) == sorted("https://data.example/geojson/" + name for name in data)
+    density = application.app.test_client().get("/api/get_density?models=training").get_json()
+    assert density["1"] > 0
+
+
+def test_lfs_pointer_gives_a_clear_error(tmp_path):
+    for name in _fake_geojson():
+        (tmp_path / name).write_text(
+            "version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 1\n"
+        )
+    with pytest.raises(RuntimeError, match="git lfs pull"):
+        _import_app({"GREENCITY_DATA_DIR": str(tmp_path)})
+
+
+def test_repo_ships_every_data_file(client):
+    # The real files are in geojson/ (as LFS pointers in a checkout without LFS).
+    import application
+
+    names = {"2010_Census_Blocks.geojson"} | {info["file"] for info in application.geojsonFiles.values()}
+    assert names == set(_fake_geojson())
+    for name in names:
+        assert (APP_DIR / "geojson" / name).is_file(), name
+
+
+def test_pages_do_not_load_data_from_other_hosts():
+    pages = list((APP_DIR / "templates").glob("*.html")) + list((APP_DIR / "static" / "js").glob("greencity*.js"))
+    for page in pages:
+        text = page.read_text(encoding="utf-8", errors="ignore")
+        assert "carolsun" not in text, page.name
