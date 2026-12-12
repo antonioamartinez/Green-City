@@ -46,3 +46,14 @@ This is an interactive web tool where users can:
 - **Bootstrap**  
   A responsive front-end CSS framework.  
   _Used for layout and UI consistency across devices, enabling rapid development of responsive, mobile-friendly pages with minimal custom styling._
+
+---
+
+### 📥 Downloads
+
+The map page links these from the info box (trees in the selected block or box) and the sidebar (block report).
+
+- **`/api/download_trees`**: the trees of the chosen models inside a census block (`blockID`) or a drawn area (`polygon`, POST as GeoJSON). `format=geojson` (default) keeps each tree's geometry and adds a `model` property. `format=csv` has one row per tree with `model`, `lon`, `lat` (the box centre for DeepForest crowns) and the tree's own attributes. Example: `/api/download_trees?blockID=540&models=training,baseline&format=csv`.
+- **`/api/report`**: one row per census block with `area_ha`, and for each model `<model>_trees` and `<model>_density` (trees per hectare), plus `mean_density`. `models=` picks the models (all by default). `format=csv` (default) or `geojson`, which adds each block's outline.
+
+The area and density use the same Web Mercator area as the map's density colours, so `trees / area_ha` matches what the map shows. At Pasadena's latitude that area is about 1.46 times the true ground area.

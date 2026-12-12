@@ -110,7 +110,6 @@ GreenCity is dedicated to:
 - 🕒 Time-series tracking (canopy loss/gain)
 - 📱 Citizen science validation (mobile)
 - 🔥 Overlays: temperature, air quality
-- 📥 Data & report downloads
 - 🧑‍🔬 Expert calibration per city
 
 ---

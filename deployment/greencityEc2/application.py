@@ -1,5 +1,6 @@
-from flask import Flask, jsonify, request, abort, render_template
+from flask import Flask, Response, jsonify, request, abort, render_template
 import json, os
+import pandas as pd
 import numpy as np
 import geopandas as gpd
 from pathlib import Path
@@ -102,6 +103,7 @@ def process_model(file, model, tree_type, blocks, blocks_proj, crs):
     print(f"Finished processing model '{model}'.")
     return {
         "density": dict(zip(blocks_proj["OBJECTID"], blocks_proj["density"])),
+        "count": dict(zip(blocks_proj["OBJECTID"], blocks_proj["treeCount"])),
         "gdf": trees
     }
 
@@ -235,6 +237,188 @@ def get_density():
         combined_density[obj_id] /= count_map[obj_id]
 
     return jsonify(combined_density)
+
+
+# ---------------------------------------------------------------------------
+# Downloads: the trees inside a selected area, and a per-block report.
+# ---------------------------------------------------------------------------
+
+DOWNLOAD_FORMATS = ("geojson", "csv")
+CSV_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+class DownloadError(Exception):
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.status = status
+
+
+@app.errorhandler(DownloadError)
+def _download_error(err):
+    return jsonify({"error": str(err)}), err.status
+
+
+def _models_param(models):
+    if isinstance(models, str):
+        models = [m.strip() for m in models.split(",") if m.strip()]
+    if models is not None and (
+        not isinstance(models, list) or not all(isinstance(m, str) for m in models)
+    ):
+        raise DownloadError("'models' must be a list of model names")
+    if not models:
+        raise DownloadError("Missing 'models'")
+    unknown = [m for m in models if m not in geojsonFiles]
+    if unknown:
+        raise DownloadError(f"Unknown model(s): {', '.join(unknown)}")
+    return models
+
+
+def _format_param(value, default):
+    fmt = str(value or default).lower()
+    if fmt not in DOWNLOAD_FORMATS:
+        raise DownloadError(f"format must be one of {', '.join(DOWNLOAD_FORMATS)}")
+    return fmt
+
+
+def _download_params():
+    """Read models, format and the selected area from a GET query or a POST body.
+
+    Returns (models, fmt, geometry, label) and raises DownloadError on bad input.
+    """
+    if request.method == "POST":
+        data = request.get_json(silent=True)
+        if data is None:
+            data = {}
+        if not isinstance(data, dict):
+            raise DownloadError("Body must be a JSON object")
+    else:
+        data = request.args
+    models = _models_param(data.get("models"))
+    fmt = _format_param(data.get("format"), "geojson")
+
+    if data.get("blockID") not in (None, ""):
+        block_id = str(data["blockID"])
+        block_row = blocks.loc[blocks["OBJECTID"] == block_id]
+        if block_row.empty:
+            raise DownloadError(f"BlockID {block_id} not found", 404)
+        return models, fmt, block_row.iloc[0].geometry, f"block-{block_id}"
+    if data.get("polygon") is not None:
+        polygon = data["polygon"]
+        if isinstance(polygon, str):
+            try:
+                polygon = json.loads(polygon)
+            except ValueError:
+                raise DownloadError("Invalid polygon: not JSON") from None
+        if isinstance(polygon, dict) and polygon.get("type") == "Feature":
+            polygon = polygon.get("geometry")
+        try:
+            geom = shape(polygon)
+        except Exception as e:
+            raise DownloadError(f"Invalid polygon: {e}") from None
+        if geom.is_empty or geom.geom_type not in ("Polygon", "MultiPolygon"):
+            raise DownloadError("Invalid polygon: expected a Polygon or MultiPolygon")
+        return models, fmt, geom, "area"
+    raise DownloadError("Missing 'blockID' or 'polygon'")
+
+
+def _trees_in(model, geom):
+    """The model's trees inside geom, the same rule as /api/get_filtered_trees."""
+    gdf = geojsonFiles[model]["model_output"]["gdf"]
+    if geojsonFiles[model]["treeType"] == "pt":
+        return gdf[gdf.geometry.within(geom)]
+    return gdf[gdf.geometry.intersects(geom)]
+
+
+def _safe_csv_cell(value):
+    # Keep spreadsheet apps from reading a text cell as a formula.
+    if isinstance(value, str) and value.startswith(CSV_FORMULA_START):
+        return "'" + value
+    return value
+
+
+def _csv_response(df, filename):
+    df = df.copy()
+    for col in df.columns:
+        if df[col].dtype == object:
+            df[col] = df[col].map(_safe_csv_cell)
+    return Response(
+        df.to_csv(index=False),
+        mimetype="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+def _geojson_response(body, filename):
+    return Response(
+        json.dumps(body),
+        mimetype="application/geo+json",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.route("/api/download_trees", methods=["GET", "POST"])
+def download_trees():
+    """Download the trees of the chosen models inside a block or a polygon.
+
+    GeoJSON keeps each tree's geometry and adds a "model" property. CSV has one
+    row per tree: model, lon, lat (the box centre for crown boxes) and the
+    tree's own attributes.
+    """
+    models, fmt, geom, label = _download_params()
+
+    frames = []
+    for model in models:
+        trees = _trees_in(model, geom)
+        if trees.empty:
+            continue
+        trees = trees.copy()
+        trees.insert(0, "model", model)
+        frames.append(trees)
+    if frames:
+        selected = gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), geometry="geometry", crs="EPSG:4326")
+    else:
+        selected = gpd.GeoDataFrame({"model": []}, geometry=[], crs="EPSG:4326")
+    selected = sanitize_gdf(selected)
+    filename = f"greencity_trees_{label}.{fmt}"
+
+    if fmt == "geojson":
+        return _geojson_response(json.loads(selected.to_json()), filename)
+
+    # Box centres are computed in metres, then turned back into lon/lat.
+    centres = selected.geometry.to_crs("EPSG:3857").centroid.to_crs("EPSG:4326") if len(selected) else selected.geometry
+    table = pd.DataFrame(selected.drop(columns="geometry"))
+    table.insert(1, "lon", [p.x for p in centres])
+    table.insert(2, "lat", [p.y for p in centres])
+    return _csv_response(table, filename)
+
+
+@app.route("/api/report", methods=["GET"])
+def block_report():
+    """Per census block: area, and tree count and density (trees/ha) for each model.
+
+    Area is the Web Mercator area the map densities use (about 1.46x true area here).
+
+    ?models=training,baseline picks the models (all loaded models by default).
+    ?format=csv (default) or geojson, which adds each block's outline.
+    """
+    models = _models_param(request.args.get("models") or list(geojsonFiles))
+    fmt = _format_param(request.args.get("format"), "csv")
+
+    report = blocks[["OBJECTID"]].copy()
+    if "GEOID10" in blocks.columns:
+        report["GEOID10"] = blocks["GEOID10"]
+    # Same projection the density numbers use, so count / area_ha == density.
+    report["area_ha"] = blocks.to_crs("EPSG:3857").geometry.area / 10000
+    for model in models:
+        output = geojsonFiles[model]["model_output"]
+        report[f"{model}_trees"] = report["OBJECTID"].map(output["count"]).fillna(0).astype(int)
+        report[f"{model}_density"] = report["OBJECTID"].map(output["density"]).fillna(0.0)
+    report["mean_density"] = report[[f"{m}_density" for m in models]].mean(axis=1)
+
+    if fmt == "geojson":
+        with_shapes = gpd.GeoDataFrame(report, geometry=blocks.geometry, crs=blocks.crs)
+        return _geojson_response(json.loads(with_shapes.to_json()), "greencity_block_report.geojson")
+    return _csv_response(report, "greencity_block_report.csv")
 
 
 @app.route("/")
