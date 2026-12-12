@@ -372,6 +372,8 @@ def download_trees():
 def block_report():
     """Per census block: area, and tree count and density (trees/ha) for each model.
 
+    Area is the Web Mercator area the map densities use (about 1.46x true area here).
+
     ?models=training,baseline picks the models (all loaded models by default).
     ?format=csv (default) or geojson, which adds each block's outline.
     """
