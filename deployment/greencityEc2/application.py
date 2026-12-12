@@ -1,5 +1,5 @@
 from flask import Flask, Response, jsonify, request, abort, render_template
-import json, os
+import ctypes, gc, json, os
 import pandas as pd
 import numpy as np
 import geopandas as gpd
@@ -38,12 +38,45 @@ def read_geojson(name):
     print(f"Loading {path} ...")
     with open(path, "rb") as f:
         raw = f.read()
-    if raw.startswith(LFS_POINTER):
+    check_not_lfs_pointer(path, raw)
+    return json.loads(raw)
+
+
+def check_not_lfs_pointer(path, head):
+    if head.startswith(LFS_POINTER):
         raise RuntimeError(
             f"{path} is a Git LFS pointer, not the data. "
             "Run `git lfs pull` in the repository to download the map data."
         )
-    return json.loads(raw)
+
+
+def read_frame(name, crs):
+    """Load one GeoJSON file as a GeoDataFrame in EPSG:<crs>.
+
+    Local files go through pyogrio, which builds the frame without first
+    turning the whole file into Python dicts. That keeps the app's peak memory
+    under 512 MB, the limit on Render's free plan.
+    """
+    if DATA_URL:
+        geojson = read_geojson(name)
+        geoms = [shape(feature["geometry"]) for feature in geojson["features"]]
+        props = [feature["properties"] for feature in geojson["features"]]
+        return gpd.GeoDataFrame(props, geometry=geoms, crs=f"EPSG:{crs}")
+    path = DATA_DIR / name
+    print(f"Loading {path} ...")
+    with open(path, "rb") as f:
+        check_not_lfs_pointer(path, f.read(len(LFS_POINTER)))
+    frame = gpd.read_file(path, engine="pyogrio")
+    return frame.set_crs(f"EPSG:{crs}", allow_override=True)
+
+
+def release_memory():
+    """Hand memory freed while loading back to the OS (glibc only)."""
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
 
 
 geojsonFiles = {
@@ -65,10 +98,7 @@ def sanitize_gdf(gdf):
 
 def load_blocks():
     global blocks
-    geojson = read_geojson("2010_Census_Blocks.geojson")
-    geoms = [shape(feature["geometry"]) for feature in geojson["features"]]
-    props = [feature["properties"] for feature in geojson["features"]]
-    blocks = gpd.GeoDataFrame(props, geometry=geoms, crs="EPSG:4326")
+    blocks = read_frame("2010_Census_Blocks.geojson", "4326")
     #blocks = gpd.read_file(path, engine="fiona")
 
     blocks["OBJECTID"] = blocks["OBJECTID"].astype(str).str.strip('"')
@@ -78,10 +108,7 @@ def load_blocks():
 
 def process_model(file, model, tree_type, blocks, blocks_proj, crs):
     print(f"Processing model '{model}' from file '{file}' (treeType={tree_type}) ...")
-    geojson = read_geojson(file)
-    geoms = [shape(feature["geometry"]) for feature in geojson["features"]]
-    props = [feature["properties"] for feature in geojson["features"]]
-    trees = gpd.GeoDataFrame(props, geometry=geoms, crs=f"EPSG:{crs}")
+    trees = read_frame(file, crs)
     #trees = gpd.read_file(os.path.join(geojson_dir, file), engine="fiona")
     if str(crs) != "4326":
         trees = trees.to_crs("EPSG:4326")
@@ -114,6 +141,7 @@ def load_and_cache_data():
         result = process_model(info["file"], model, info["treeType"], blocks, blocks_proj, info["crs"])
         if result:
             geojsonFiles[model]["model_output"] = result
+        release_memory()
 
 # Initialize on startup
 load_and_cache_data()
