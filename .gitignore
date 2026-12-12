@@ -73,7 +73,6 @@ current_*.csv
 
 # ─── Notebooks & Interactive Sessions ──────────────────────────────────
 .ipynb_checkpoints/
-*.ipynb
 
 # ─── IDE & Editor Settings ─────────────────────────────────────────────
 .vscode/
@@ -205,7 +204,6 @@ current_*.csv
 
 # ─── Notebooks & Interactive Sessions ──────────────────────────────────
 .ipynb_checkpoints/
-*.ipynb
 
 # ─── IDE & Editor Settings ─────────────────────────────────────────────
 .vscode/

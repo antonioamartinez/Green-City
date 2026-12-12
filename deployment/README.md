@@ -12,11 +12,11 @@ This is an interactive web tool where users can:
 
 ### 📁 Project Structure
 
-- **`/srv/`** — Server-side code  
-  Contains the Flask application, API endpoints, data processing scripts, and configuration for serving geospatial data and handling user requests.
+- **`greencityEc2/application.py`** — Server-side code  
+  The Flask application and its API endpoints. It loads the census blocks and model GeoJSON from a remote server when it starts, then answers density and tree-filter queries for the map.
 
-- **`/client/`** — Client-side pages and static assets  
-  Contains HTML, JavaScript, and CSS files responsible for rendering the interactive map UI, visualizations, and user interactions in the browser.
+- **`greencityEc2/templates/` and `greencityEc2/static/`** — Client-side pages and static assets  
+  HTML templates, JavaScript and CSS that render the interactive map UI, visualizations, and user interactions in the browser.
 
 ---
 
