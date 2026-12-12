@@ -162,6 +162,7 @@ Whether you’re a developer, data scientist, urban ecologist, or passionate res
 
 - Open issues or propose features
 - Send a pull request with a short before/after of what it changes
+- CI runs `ruff check .` (rules in `ruff.toml`) and a smoke test of the web app. Run the test locally with `pip install -r deployment/greencityEc2/requirements-test.txt` and `pytest deployment/greencityEc2/tests`.
 - Join discussions—help us shape the future of urban green equity!
 
 ---
