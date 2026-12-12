@@ -13,7 +13,10 @@ This is an interactive web tool where users can:
 ### 📁 Project Structure
 
 - **`greencityEc2/application.py`** — Server-side code  
-  The Flask application and its API endpoints. It loads the census blocks and model GeoJSON from a remote server when it starts, then answers density and tree-filter queries for the map.
+  The Flask application and its API endpoints. It loads the census blocks and model GeoJSON from `greencityEc2/geojson/` when it starts, then answers density and tree-filter queries for the map.
+
+- **`greencityEc2/geojson/`**: map data, stored with Git LFS  
+  `2010_Census_Blocks.geojson`, `Street_ROW_Trees.geojson` (the city's street tree inventory), `merged_pasadena_2048_0.6m_baseline.geojson` (VGG-16 tree points) and `predictions_4326_merged.geojson` (DeepForest crowns). Run `git lfs pull` after cloning. `GREENCITY_DATA_DIR` or `GREENCITY_DATA_URL` load them from another folder or a web address instead.
 
 - **`greencityEc2/templates/` and `greencityEc2/static/`** — Client-side pages and static assets  
   HTML templates, JavaScript and CSS that render the interactive map UI, visualizations, and user interactions in the browser.

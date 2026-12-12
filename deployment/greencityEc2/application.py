@@ -7,20 +7,44 @@ from flask_cors import CORS
 from shapely.geometry import shape
 import requests
 
-print(os.getcwd())
-
-base_dir = os.getcwd()
-
 app = Flask(__name__)
 application = app  # Elastic Beanstalk looks for a callable named "application"
 CORS(app)
 
 blocks = None
-geojson_dir = "http://www.carolsun.top/210/srv/geojson/"
+
+# The map data lives in geojson/ next to this file, stored with Git LFS.
+# GREENCITY_DATA_DIR points at another folder; GREENCITY_DATA_URL fetches the
+# same file names over HTTP instead (for example from a bucket or a CDN).
+DATA_DIR = Path(os.environ.get("GREENCITY_DATA_DIR") or Path(__file__).resolve().parent / "geojson")
+DATA_URL = os.environ.get("GREENCITY_DATA_URL", "").strip()
 headers = {
     "Accept": "application/json, text/plain, */*",
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36",
+    "User-Agent": "greencity-app",
 }
+LFS_POINTER = b"version https://git-lfs.github.com/spec/v1"
+
+
+def read_geojson(name):
+    """Load one GeoJSON file from DATA_URL if it is set, otherwise from DATA_DIR."""
+    if DATA_URL:
+        url = DATA_URL.rstrip("/") + "/" + name
+        print(f"Loading {url} ...")
+        response = requests.get(url, headers=headers, timeout=120)
+        response.raise_for_status()
+        return response.json()
+    path = DATA_DIR / name
+    print(f"Loading {path} ...")
+    with open(path, "rb") as f:
+        raw = f.read()
+    if raw.startswith(LFS_POINTER):
+        raise RuntimeError(
+            f"{path} is a Git LFS pointer, not the data. "
+            "Run `git lfs pull` in the repository to download the map data."
+        )
+    return json.loads(raw)
+
+
 geojsonFiles = {
     "training": {"file": "Street_ROW_Trees.geojson","treeType": "pt", "crs": "4326", "model_output": None},
     "baseline": {"file": "merged_pasadena_2048_0.6m_baseline.geojson","treeType": "pt","crs": "2229", "model_output": None},
@@ -40,12 +64,7 @@ def sanitize_gdf(gdf):
 
 def load_blocks():
     global blocks
-    #url = os.path.join(geojson_dir, "2010_Census_Blocks.geojson")
-    url = geojson_dir +"2010_Census_Blocks.geojson"
-    print(f"Loading blocks from {url} ...")
-    response = requests.get(url, headers=headers)
-    response.raise_for_status()
-    geojson = response.json()
+    geojson = read_geojson("2010_Census_Blocks.geojson")
     geoms = [shape(feature["geometry"]) for feature in geojson["features"]]
     props = [feature["properties"] for feature in geojson["features"]]
     blocks = gpd.GeoDataFrame(props, geometry=geoms, crs="EPSG:4326")
@@ -58,10 +77,7 @@ def load_blocks():
 
 def process_model(file, model, tree_type, blocks, blocks_proj, crs):
     print(f"Processing model '{model}' from file '{file}' (treeType={tree_type}) ...")
-    url = geojson_dir + file
-    response = requests.get(url, headers=headers)
-    response.raise_for_status()
-    geojson = response.json()
+    geojson = read_geojson(file)
     geoms = [shape(feature["geometry"]) for feature in geojson["features"]]
     props = [feature["properties"] for feature in geojson["features"]]
     trees = gpd.GeoDataFrame(props, geometry=geoms, crs=f"EPSG:{crs}")
