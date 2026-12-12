@@ -11,7 +11,8 @@ print(os.getcwd())
 
 base_dir = os.getcwd()
 
-app = Flask(__name__)  # "application" is needed for Elastic Beanstalk
+app = Flask(__name__)
+application = app  # Elastic Beanstalk looks for a callable named "application"
 CORS(app)
 
 blocks = None
