@@ -245,6 +245,10 @@ def _download_error(err):
 def _models_param(models):
     if isinstance(models, str):
         models = [m.strip() for m in models.split(",") if m.strip()]
+    if models is not None and (
+        not isinstance(models, list) or not all(isinstance(m, str) for m in models)
+    ):
+        raise DownloadError("'models' must be a list of model names")
     if not models:
         raise DownloadError("Missing 'models'")
     unknown = [m for m in models if m not in geojsonFiles]
@@ -266,7 +270,11 @@ def _download_params():
     Returns (models, fmt, geometry, label) and raises DownloadError on bad input.
     """
     if request.method == "POST":
-        data = request.get_json(silent=True) or {}
+        data = request.get_json(silent=True)
+        if data is None:
+            data = {}
+        if not isinstance(data, dict):
+            raise DownloadError("Body must be a JSON object")
     else:
         data = request.args
     models = _models_param(data.get("models"))

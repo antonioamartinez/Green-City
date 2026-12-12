@@ -149,6 +149,18 @@ def test_bad_requests(client, url, status):
     assert "error" in response.get_json()
 
 
+@pytest.mark.parametrize("body", [
+    ["training"],
+    "training",
+    {"models": 5, "blockID": "1"},
+    {"models": ["training", 5], "blockID": "1"},
+])
+def test_malformed_post_body_is_a_400(client, body):
+    response = client.post("/api/download_trees", json=body)
+    assert response.status_code == 400
+    assert "error" in response.get_json()
+
+
 def test_point_is_not_a_selection_area(client):
     response = client.post("/api/download_trees", json={"models": ["training"], "polygon": {"type": "Point", "coordinates": [-118.1497, 34.1503]}})
     assert response.status_code == 400
