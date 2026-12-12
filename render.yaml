@@ -1,0 +1,20 @@
+# Render Blueprint for the Green-City web app (Render dashboard: New > Blueprint).
+# The free plan gives 512 MB of memory; the app peaks around 440 MB while it
+# loads the map data. Render pulls the repo's Git LFS files on every deploy
+# (about 1.6 GB), and GitHub's free LFS bandwidth is 10 GB a month, so
+# deploys are manual: press "Manual Deploy" in the dashboard.
+services:
+  - type: web
+    name: green-city
+    runtime: python
+    plan: free
+    rootDir: deployment/greencityEc2
+    buildCommand: pip install -r requirements.txt
+    # One worker, so the map data is loaded once. Loading takes a while on the
+    # free plan's CPU, hence the long timeout.
+    startCommand: gunicorn --workers 1 --timeout 300 --bind 0.0.0.0:$PORT application:application
+    healthCheckPath: /
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.13

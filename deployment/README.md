@@ -23,6 +23,16 @@ This is an interactive web tool where users can:
 
 ---
 
+### Running it on Render's free plan
+
+`render.yaml` in the repository root is a Render Blueprint for this app. In the Render dashboard, choose New > Blueprint, pick this repository, and Render creates a free web service from `deployment/greencityEc2`.
+
+- The free plan has 512 MB of memory. The app reads the map files with pyogrio and frees what it no longer needs after each one, which keeps the peak at about 440 MB and leaves about 320 MB in use once it is running.
+- A free service stops after 15 minutes without traffic and takes about a minute to start again, plus the time to load the map data.
+- Render downloads the repository's Git LFS files (about 1.6 GB) on every deploy, and GitHub's free LFS bandwidth is 10 GB a month. The Blueprint turns automatic deploys off, so a deploy happens only when you press Manual Deploy.
+
+---
+
 ### 🧭 Web App Architecture & Flow
 
 ![Web App Architecture](./greencityEc2/static/assets/img/pic10.png)
