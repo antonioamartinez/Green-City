@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GreenCity: Pasadena urban tree canopy</title>
+  <meta name="description" content="Tree canopy, tree counts and tree density for every census block in Pasadena, CA.">
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="vendor/maplibre-gl.js"></script>
+  <script src="vendor/pmtiles.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div id="map" aria-label="Map of Pasadena"></div>
+
+  <aside id="panel">
+    <header>
+      <h1>GreenCity</h1>
+      <p class="sub">Urban tree canopy in Pasadena, CA</p>
+      <button id="panel-toggle" type="button" aria-expanded="true" aria-controls="panel-body">Hide</button>
+    </header>
+
+    <div id="panel-body">
+      <section>
+        <h2>Color blocks by</h2>
+        <label><input type="radio" name="metric" value="canopy_pct" checked> Canopy cover (%)</label>
+        <label><input type="radio" name="metric" value="detected_per_ha"> Detected trees per hectare</label>
+        <label><input type="radio" name="metric" value="inventory_per_ha"> Street trees per hectare</label>
+        <div id="legend" aria-live="polite"></div>
+      </section>
+
+      <section>
+        <h2>Layers</h2>
+        <label><input type="checkbox" id="layer-blocks" checked> Census block colors</label>
+        <label><input type="checkbox" id="layer-canopy" checked> Canopy outlines</label>
+        <label><input type="checkbox" id="layer-detected"> Detected trees</label>
+        <label><input type="checkbox" id="layer-inventory"> Street tree inventory</label>
+        <p class="hint">Trees show from zoom 13 up.</p>
+      </section>
+
+      <section>
+        <h2>Basemap</h2>
+        <label><input type="radio" name="basemap" value="satellite" checked> Satellite</label>
+        <label><input type="radio" name="basemap" value="streets"> Streets</label>
+        <label><input type="radio" name="basemap" value="terrain"> Terrain</label>
+      </section>
+
+      <section>
+        <h2>Measure an area</h2>
+        <div class="tools">
+          <button type="button" id="tool-block" class="active">Census block</button>
+          <button type="button" id="tool-box">100 acre box</button>
+          <button type="button" id="tool-view">Current view</button>
+        </div>
+        <p class="hint" id="tool-hint">Click a census block.</p>
+      </section>
+
+      <section id="info" aria-live="polite"></section>
+
+      <section>
+        <h2>Downloads</h2>
+        <p><a href="data/block_report.csv" download>Census block report (CSV)</a><br>
+          <a href="data/blocks.geojson" download>Census blocks with figures (GeoJSON)</a></p>
+        <p class="hint" id="about"></p>
+      </section>
+    </div>
+  </aside>
+</body>
+</html>

@@ -259,3 +259,7 @@ cython_debug/
 # pdm.lock
 # .python-version
 
+
+# Static map site (web/): its built data is committed so GitHub Pages can serve it.
+!web/data/
+!web/data/**
