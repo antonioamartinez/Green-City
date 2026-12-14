@@ -1,9 +1,9 @@
 // GreenCity static map. All the numbers come from files in data/, built by
 // scripts/build_web_data.py; nothing here needs a server.
 
-import { measureBox, CANOPY_ZOOM } from "./selection.js";
+import { measureBox, polygonAreaInBox, CANOPY_ZOOM } from "./selection.js";
 import { boxAround, bboxPolygon } from "./geo.js";
-import { BASEMAPS, METRICS, NO_DATA, buildStyle, colorExpression } from "./style.js";
+import { BASEMAPS, BLOCK_FILL_OPACITY, METRICS, NO_DATA, buildStyle, colorExpression } from "./style.js";
 
 const { maplibregl, pmtiles } = window;
 
@@ -89,8 +89,12 @@ document.querySelectorAll('input[name="basemap"]').forEach((el) =>
   }),
 );
 
+// The block fill is hidden by opacity, not visibility, so blocks can still be
+// clicked with their colours off.
+$("layer-blocks").addEventListener("change", (e) => {
+  map.setPaintProperty("blocks-fill", "fill-opacity", e.target.checked ? BLOCK_FILL_OPACITY : 0);
+});
 const toggles = {
-  "layer-blocks": ["blocks-fill"],
   "layer-canopy": ["canopy-fill"],
   "layer-detected": ["trees-detected"],
   "layer-inventory": ["trees-inventory"],
@@ -159,6 +163,8 @@ function measureView() {
   const [w, s, e, n] = meta.bounds;
   const bbox = [Math.max(b.getWest(), w), Math.max(b.getSouth(), s), Math.min(b.getEast(), e), Math.min(b.getNorth(), n)];
   if (bbox[0] >= bbox[2] || bbox[1] >= bbox[3]) {
+    requestId++;
+    lastSelection = null;
     $("info").innerHTML = `<h2>Current view</h2><p>The view is outside Pasadena.</p>`;
     return;
   }
@@ -171,11 +177,19 @@ async function measureArea(bbox, title, drawBox = true) {
   const id = ++requestId;
   map.getSource("selection").setData(drawBox ? bboxPolygon(bbox) : { type: "FeatureCollection", features: [] });
   $("info").innerHTML = `<h2>${escapeHtml(title)}</h2><p>Counting trees and canopy…</p>`;
-  const result = await measureBox(bbox, {
-    getTreeTile: tileGetter(treeArchive),
-    getCanopyTile: tileGetter(canopyArchive),
-    layerNames: datasetKeys,
-  });
+  let result;
+  try {
+    result = await measureBox(bbox, {
+      getTreeTile: tileGetter(treeArchive),
+      getCanopyTile: tileGetter(canopyArchive),
+      layerNames: datasetKeys,
+    });
+  } catch (err) {
+    if (id !== requestId) return;
+    console.error(err);
+    $("info").innerHTML = `<h2>${escapeHtml(title)}</h2><p>The map data didn't load. Check the connection and try again.</p>`;
+    return;
+  }
   if (id !== requestId) return; // a newer selection replaced this one
   if (result.tooLarge) {
     lastSelection = null;
@@ -184,15 +198,22 @@ async function measureArea(bbox, title, drawBox = true) {
   }
   lastSelection = { bbox, result };
   const areaHa = result.areaM2 / 10000;
+  // Canopy and the street tree inventory only cover the census blocks, so
+  // canopy cover is worked out over the part of the area inside them.
+  const cityHa = Math.min(areaHa, polygonAreaInBox(blocks.features, bbox) / 10000);
   const canopyHa = result.canopyM2 === null ? null : result.canopyM2 / 10000;
   const counts = Object.fromEntries(datasetKeys.map((k) => [k, result.trees[k].length]));
+  let canopyNote = "";
+  if (cityHa < 0.01) canopyNote = "This area is outside Pasadena, where there is no canopy data.";
+  else if (canopyHa === null) canopyNote = `Zoom in to measure canopy (it is read at zoom ${CANOPY_ZOOM}).`;
   $("info").innerHTML = figuresHtml({
     title,
     areaHa,
+    cityHa,
     counts,
-    canopyHa,
-    canopyPct: canopyHa === null ? null : (canopyHa / areaHa) * 100,
-    canopyNote: canopyHa === null ? `Zoom in to measure canopy (it is read at zoom ${CANOPY_ZOOM}).` : "",
+    canopyHa: canopyNote ? null : canopyHa,
+    canopyPct: canopyNote ? null : (canopyHa / cityHa) * 100,
+    canopyNote,
     downloads: true,
   });
   $("dl-geojson").addEventListener("click", () => downloadSelection("geojson"));
@@ -205,6 +226,8 @@ function showBlockInfo(p) {
   $("info").innerHTML = figuresHtml({
     title: `Census block ${p.GEOID10}`,
     areaHa: p.area_ha,
+    cityHa: p.area_ha,
+    imagedPct: p.imaged_pct,
     counts,
     canopyHa: hasCanopy ? p.canopy_ha : null,
     canopyPct: hasCanopy ? p.canopy_pct : null,
@@ -213,18 +236,26 @@ function showBlockInfo(p) {
   });
 }
 
-function figuresHtml({ title, areaHa, counts, canopyHa, canopyPct, canopyNote, downloads }) {
+function figuresHtml({ title, areaHa, cityHa, imagedPct, counts, canopyHa, canopyPct, canopyNote, downloads }) {
   const treeRows = datasetKeys.map((k) => {
     const n = counts[k];
     return `<tr><th scope="row">${escapeHtml(meta.datasets[k].label)}</th><td>${fmt(n)}</td><td>${fmt(n / areaHa, 1)}</td><td>${fmt(n * CO2_KG_PER_TREE)}</td><td>${fmt(n * PM25_KG_PER_TREE, 1)}</td></tr>`;
   });
   const canopy = canopyHa === null
     ? `<p class="hint">${escapeHtml(canopyNote)}</p>`
-    : `<p><strong>Canopy:</strong> ${fmt(canopyPct, 1)}% of the area, ${fmt(canopyHa, 2)} ha.
+    : `<p><strong>Canopy:</strong> ${fmt(canopyPct, 1)}% cover, ${fmt(canopyHa, 2)} ha.
         It removes about ${fmt(canopyHa * PM25_KG_PER_CANOPY_HA, 1)} kg of PM2.5 a year.</p>`;
+  const partial = [];
+  if (cityHa < areaHa - 0.01) {
+    partial.push(`${fmt(cityHa, 2)} ha of it is in Pasadena. Canopy cover is for that part, and the street tree inventory only covers the city.`);
+  }
+  if (typeof imagedPct === "number" && imagedPct < 95) {
+    partial.push(`The imagery covers ${fmt(imagedPct)}% of this block, so the canopy figures are for that part.`);
+  }
   return `
     <h2>${escapeHtml(title)}</h2>
     <p>Area: ${fmt(areaHa, 2)} ha (${fmt(areaHa * 2.47105, 1)} acres)</p>
+    ${partial.length ? `<p class="hint">${escapeHtml(partial.join(" "))}</p>` : ""}
     ${canopy}
     <table>
       <thead><tr><th></th><th>Trees</th><th>Per ha</th><th>CO₂ kg/yr</th><th>PM2.5 kg/yr</th></tr></thead>
@@ -256,7 +287,7 @@ function downloadSelection(format) {
     type = "application/geo+json";
   } else {
     const propKeys = [...new Set(features.flatMap((f) => Object.keys(f.properties)))];
-    const cell = (v) => (v === undefined || v === null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+    const cell = (v) => (v === undefined || v === null ? "" : /[",\r\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
     const lines = [["longitude", "latitude", ...propKeys].join(",")];
     for (const f of features) {
       const [lng, lat] = f.geometry.coordinates;

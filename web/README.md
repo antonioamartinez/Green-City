@@ -19,6 +19,8 @@ block. It is plain HTML, CSS and JavaScript reading prebuilt files from
 - **Measure an area:** click a census block, place a 100 acre box, or use the
   current view. Box and view figures are counted in the browser from the tree
   and canopy tiles, and the trees inside can be downloaded as GeoJSON or CSV.
+  Where a box or view runs past the city line, canopy cover is for the part
+  inside the census blocks.
 
 Areas are measured in California Albers (EPSG:3310), an equal-area
 projection. The Flask app measured them in Web Mercator, which overstates

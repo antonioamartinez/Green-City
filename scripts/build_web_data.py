@@ -128,15 +128,17 @@ def canopy_by_block(blocks, canopy, imaged, transform, crs):
     n = len(blocks) + 1
     imaged_px = np.bincount(index[imaged], minlength=n)
     canopy_px = np.bincount(index[canopy], minlength=n)
-    block_px = np.bincount(index.ravel(), minlength=n)
 
     pixel_m2 = abs(transform.a * transform.e) * crs.linear_units_factor[1] ** 2
-    share_imaged = np.divide(imaged_px, block_px, out=np.zeros(n), where=block_px > 0)
+    # Measured against the block's whole area, so a block that runs off the
+    # edge of the imagery counts as only partly imaged.
+    block_px = np.concatenate([[0], blocks["area_ha"].to_numpy() * 10000 / pixel_m2])
+    share_imaged = np.minimum(np.divide(imaged_px, block_px, out=np.zeros(n), where=block_px > 0), 1)
     cover = np.divide(canopy_px, imaged_px, out=np.full(n, np.nan), where=imaged_px > 0) * 100
     cover[share_imaged < MIN_IMAGED_SHARE] = np.nan
     canopy_ha = canopy_px * pixel_m2 / 10000
     canopy_ha = np.where(np.isnan(cover), np.nan, canopy_ha)
-    return cover[1:], canopy_ha[1:], index
+    return cover[1:], canopy_ha[1:], share_imaged[1:] * 100, index
 
 
 def canopy_polygons(inside, transform, crs, path):
@@ -213,14 +215,16 @@ def main():
         print(f"{key}: {len(trees)} trees, {int(counts.sum())} inside the census blocks", flush=True)
 
     canopy, imaged, transform, crs = canopy_mosaic(args.tile_dir, args.canopy_masks)
-    cover, canopy_ha, index = canopy_by_block(blocks, canopy, imaged, transform, crs)
+    cover, canopy_ha, imaged_pct, index = canopy_by_block(blocks, canopy, imaged, transform, crs)
     city_canopy = canopy & (index > 0)
     pixel_m2 = abs(transform.a * transform.e) * crs.linear_units_factor[1] ** 2
     canopy_total_ha = float(city_canopy.sum()) * pixel_m2 / 10000
     report["canopy_pct"] = np.round(cover, 2)
     report["canopy_ha"] = np.round(canopy_ha, 4)
+    # canopy_pct and canopy_ha cover only the imaged part of a block.
+    report["imaged_pct"] = np.round(imaged_pct, 1)
     n_polys = canopy_polygons(city_canopy, transform, crs, tmp / "canopy.geojson")
-    print(f"canopy: {n_polys} polygons, {np.isfinite(cover).sum()} of {len(blocks)} blocks have imagery", flush=True)
+    print(f"canopy: {n_polys} polygons, {np.isfinite(cover).sum()} of {len(blocks)} blocks get a canopy figure", flush=True)
     del canopy, imaged, index, city_canopy
 
     report.to_csv(out / "block_report.csv", index=False)

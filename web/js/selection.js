@@ -86,7 +86,7 @@ const latOf = (p, y, z, extent) => yToLat((y + p.y / extent) / 2 ** z);
 
 // Sutherland-Hodgman against an axis-aligned rectangle. The signed area of
 // the result is right even for concave rings.
-function clipRing(ring, r) {
+export function clipRing(ring, r) {
   const edges = [
     (p) => p.x >= r.minU, (a, b) => cross(a, b, "x", r.minU),
     (p) => p.x <= r.maxU, (a, b) => cross(a, b, "x", r.maxU),
@@ -120,7 +120,7 @@ function cross(a, b, axis, value) {
   return { [axis]: value, [other]: a[other] + t * (b[other] - a[other]) };
 }
 
-function signedArea(pts) {
+export function signedArea(pts) {
   let s = 0;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) s += (pts[j].x - pts[i].x) * (pts[j].y + pts[i].y);
   return s / 2;
@@ -173,4 +173,33 @@ export async function measureBox(bbox, { getTreeTile, getCanopyTile, layerNames,
     canopyM2 = parts.reduce((a, b) => a + b, 0);
   }
   return { tooLarge: false, areaM2: bboxAreaM2(bbox), trees, canopyM2 };
+}
+
+// Square metres of the polygons (GeoJSON Polygon or MultiPolygon features)
+// that fall inside the box. Used for the part of a box that is inside the
+// census blocks. Coordinates are projected flat around the box's middle
+// latitude, which is accurate to well under 1% over a city.
+export function polygonAreaInBox(features, [w, s, e, n]) {
+  const rad = Math.PI / 180;
+  const k = Math.cos(((s + n) / 2) * rad);
+  const project = ([lng, lat]) => ({ x: lng * rad * EARTH_RADIUS_M * k, y: lat * rad * EARTH_RADIUS_M });
+  const lo = project([w, s]);
+  const hi = project([e, n]);
+  // clipRing works on {x, y} against minU/maxU (x) and minV/maxV (y).
+  const rect = { minU: lo.x, maxU: hi.x, minV: lo.y, maxV: hi.y };
+  let total = 0;
+  for (const f of features) {
+    const g = f.geometry;
+    const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+    for (const poly of polys) {
+      let a = 0;
+      poly.forEach((ring, i) => {
+        const clipped = clipRing(ring.map(project), rect);
+        const ringArea = clipped.length >= 3 ? Math.abs(signedArea(clipped)) : 0;
+        a += i === 0 ? ringArea : -ringArea; // holes subtract
+      });
+      total += Math.max(0, a);
+    }
+  }
+  return total;
 }

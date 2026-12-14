@@ -7,6 +7,7 @@ export const METRICS = {
 };
 const PALETTE = ["#f7fcb9", "#d9f0a3", "#addd8e", "#78c679", "#31a354", "#006837"];
 export const NO_DATA = "#9e9e9e";
+export const BLOCK_FILL_OPACITY = ["interpolate", ["linear"], ["zoom"], 12, 0.6, 16, 0.35];
 
 export const BASEMAPS = {
   satellite: {
@@ -32,8 +33,7 @@ export function colorExpression(meta, key) {
   const br = meta.breaks[key] || [];
   // One colour per class, spread across the palette.
   const colors = [PALETTE[0], ...br.map((_, i) => PALETTE[Math.round(((i + 1) * (PALETTE.length - 1)) / br.length)])];
-  const step = ["step", ["get", key], colors[0]];
-  br.forEach((b, i) => step.push(b, colors[i + 1]));
+  const step = br.length ? ["step", ["get", key], colors[0], ...br.flatMap((b, i) => [b, colors[i + 1]])] : colors[0];
   return { expr: ["case", ["==", ["typeof", ["get", key]], "number"], step, NO_DATA], colors, br };
 }
 
@@ -74,7 +74,7 @@ export function buildStyle({ meta, blocks, dataUrl, metric }) {
         source: "blocks",
         paint: {
           "fill-color": colorExpression(meta, metric).expr,
-          "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.6, 16, 0.35],
+          "fill-opacity": BLOCK_FILL_OPACITY,
         },
       },
       {

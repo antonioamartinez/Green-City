@@ -100,7 +100,7 @@ GreenCity is dedicated to:
 
 [![Webpage Preview](https://i.postimg.cc/jdMk7w4G/Teaser-Preview.png)](https://postimg.cc/nCQk8L5k)
 
-The static map in [web/](web/README.md) publishes to https://antonioamartinez.github.io/Green-City/ through GitHub Pages.
+The static map in [web/](web/README.md) publishes to https://antonioamartinez.github.io/Green-City/ through GitHub Pages, once Pages is set to deploy from GitHub Actions (Settings > Pages).
 
 ---
 
