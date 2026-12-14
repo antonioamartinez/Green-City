@@ -239,17 +239,20 @@ function showBlockInfo(p) {
 function figuresHtml({ title, areaHa, cityHa, imagedPct, counts, canopyHa, canopyPct, canopyNote, downloads }) {
   const treeRows = datasetKeys.map((k) => {
     const n = counts[k];
-    return `<tr><th scope="row">${escapeHtml(meta.datasets[k].label)}</th><td>${fmt(n)}</td><td>${fmt(n / areaHa, 1)}</td><td>${fmt(n * CO2_KG_PER_TREE)}</td><td>${fmt(n * PM25_KG_PER_TREE, 1)}</td></tr>`;
+    // The inventory only covers the city, so its density is over the city part.
+    const perHa = k === "inventory" ? (cityHa >= 0.01 ? n / cityHa : null) : n / areaHa;
+    return `<tr><th scope="row">${escapeHtml(meta.datasets[k].label)}</th><td>${fmt(n)}</td><td>${fmt(perHa, 1)}</td><td>${fmt(n * CO2_KG_PER_TREE)}</td><td>${fmt(n * PM25_KG_PER_TREE, 1)}</td></tr>`;
   });
   const canopy = canopyHa === null
     ? `<p class="hint">${escapeHtml(canopyNote)}</p>`
     : `<p><strong>Canopy:</strong> ${fmt(canopyPct, 1)}% cover, ${fmt(canopyHa, 2)} ha.
         It removes about ${fmt(canopyHa * PM25_KG_PER_CANOPY_HA, 1)} kg of PM2.5 a year.</p>`;
   const partial = [];
-  if (cityHa < areaHa - 0.01) {
-    partial.push(`${fmt(cityHa, 2)} ha of it is in Pasadena. Canopy cover is for that part, and the street tree inventory only covers the city.`);
+  // The simplified block outlines leave slivers, so allow half a percent.
+  if (cityHa >= 0.01 && cityHa < areaHa * 0.995) {
+    partial.push(`${fmt(cityHa, 2)} ha of it is in Pasadena. Canopy cover and street trees per hectare are for that part.`);
   }
-  if (typeof imagedPct === "number" && imagedPct < 95) {
+  if (canopyHa !== null && typeof imagedPct === "number" && imagedPct < 95) {
     partial.push(`The imagery covers ${fmt(imagedPct)}% of this block, so the canopy figures are for that part.`);
   }
   return `
