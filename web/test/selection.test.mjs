@@ -48,8 +48,8 @@ test("a box around the whole city counts every tree once", async () => {
   for (const [key, info] of Object.entries(meta.datasets)) {
     assert.equal(result.trees[key].length, info.total, key);
   }
-  // Canopy polygons are clipped to the census blocks, so the whole-city
-  // canopy should match the canopy total the build measured from the masks.
+  // The whole-city box holds all the canopy tiles, so it should match the
+  // canopy total the build measured from the masks.
   const builtHa = meta.canopy_total_ha;
   const measuredHa = result.canopyM2 / 10000;
   assert.ok(Math.abs(measuredHa - builtHa) / builtHa < 0.02, `tiles ${measuredHa} ha, build ${builtHa} ha`);

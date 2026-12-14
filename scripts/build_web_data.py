@@ -17,7 +17,8 @@ Outputs (web/data/)
   blocks.geojson      census blocks with tree counts, tree density and canopy cover
   block_report.csv    the same numbers as a table
   trees.pmtiles       tree points, one layer per dataset
-  canopy.pmtiles      canopy outlines from the U-Net, clipped to the census blocks
+  canopy.pmtiles      canopy outlines from the U-Net inside the census blocks
+                      (the blocks cover the whole city, streets included)
   meta.json           dataset labels, colour breaks and build details
 
 Needs geopandas, rasterio and tippecanoe (2.x, which writes PMTiles).
@@ -134,14 +135,12 @@ def canopy_by_block(blocks, canopy, imaged, transform, crs):
     cover = np.divide(canopy_px, imaged_px, out=np.full(n, np.nan), where=imaged_px > 0) * 100
     cover[share_imaged < MIN_IMAGED_SHARE] = np.nan
     canopy_ha = canopy_px * pixel_m2 / 10000
-    total_ha = float(canopy_ha[1:].sum())
     canopy_ha = np.where(np.isnan(cover), np.nan, canopy_ha)
-    return cover[1:], canopy_ha[1:], total_ha, index
+    return cover[1:], canopy_ha[1:], index
 
 
-def canopy_polygons(canopy, index, transform, crs, path):
-    """Polygonize the canopy inside the census blocks, chunk by chunk."""
-    inside = canopy & (index > 0)
+def canopy_polygons(inside, transform, crs, path):
+    """Polygonize the canopy, chunk by chunk."""
     feats = []
     H, W = inside.shape
     for r0 in range(0, H, CHUNK):
@@ -214,12 +213,15 @@ def main():
         print(f"{key}: {len(trees)} trees, {int(counts.sum())} inside the census blocks", flush=True)
 
     canopy, imaged, transform, crs = canopy_mosaic(args.tile_dir, args.canopy_masks)
-    cover, canopy_ha, canopy_total_ha, index = canopy_by_block(blocks, canopy, imaged, transform, crs)
+    cover, canopy_ha, index = canopy_by_block(blocks, canopy, imaged, transform, crs)
+    city_canopy = canopy & (index > 0)
+    pixel_m2 = abs(transform.a * transform.e) * crs.linear_units_factor[1] ** 2
+    canopy_total_ha = float(city_canopy.sum()) * pixel_m2 / 10000
     report["canopy_pct"] = np.round(cover, 2)
     report["canopy_ha"] = np.round(canopy_ha, 4)
-    n_polys = canopy_polygons(canopy, index, transform, crs, tmp / "canopy.geojson")
+    n_polys = canopy_polygons(city_canopy, transform, crs, tmp / "canopy.geojson")
     print(f"canopy: {n_polys} polygons, {np.isfinite(cover).sum()} of {len(blocks)} blocks have imagery", flush=True)
-    del canopy, imaged, index
+    del canopy, imaged, index, city_canopy
 
     report.to_csv(out / "block_report.csv", index=False)
 
@@ -245,7 +247,7 @@ def main():
             **{f"{k}_per_ha": breaks(report[f"{k}_per_ha"]) for k in DATASETS},
             "canopy_pct": breaks(report["canopy_pct"]),
         },
-        # All canopy inside the census blocks, including blocks too thinly imaged
+        # All canopy in the census blocks, including blocks too thinly imaged
         # to get a cover figure. The canopy tiles hold the same canopy.
         "canopy_total_ha": round(canopy_total_ha, 2),
         "canopy_model": "canopy_detection/canopy_unet.pt (U-Net, F1 0.67 against 2023 USGS lidar canopy)",

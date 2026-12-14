@@ -11,7 +11,8 @@ block. It is plain HTML, CSS and JavaScript reading prebuilt files from
   street trees per hectare. Blocks the imagery covers less than half of have
   no canopy figure and show grey.
 - **Canopy outlines:** canopy found by the U-Net in
-  `canopy_detection/canopy_unet.pt` on the 0.6 m Pasadena tiles. The DeepForest
+  `canopy_detection/canopy_unet.pt` on the 0.6 m Pasadena tiles, inside the
+  census blocks (which cover the whole city, streets included). The DeepForest
   canopy boxes from the Flask app are not on this map.
 - **Trees:** the city's street tree inventory and the trees the VGG16 point
   model detected, from zoom 13 up.
