@@ -451,7 +451,7 @@ def block_report():
 
 @app.route("/")
 def home():
-    return render_template("index.html")
+    return render_template("indexClient.html")
 
 @app.route('/client')
 def client():
