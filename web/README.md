@@ -32,7 +32,7 @@ Flask app showed for the same trees.
 | Path | What it is |
 | --- | --- |
 | `index.html`, `css/`, `js/` | the page |
-| `vendor/` | MapLibre GL JS 5.24.1, PMTiles 4.5.0, @mapbox/vector-tile 3.0.0, pbf 4.0.2 and @mapbox/point-geometry 1.1.0, copied from npm; licenses in `vendor/licenses/` (PMTiles is BSD-3-Clause and ships no license file) |
+| `vendor/` | MapLibre GL JS 5.24.1, PMTiles 4.5.0, @mapbox/vector-tile 3.0.0, pbf 4.0.2 and @mapbox/point-geometry 1.1.0, copied from npm; licenses in `vendor/licenses/` |
 | `data/` | built by `scripts/build_web_data.py` |
 | `test/` | checks the counting and canopy maths against `data/` |
 
