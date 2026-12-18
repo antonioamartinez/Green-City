@@ -100,7 +100,7 @@ GreenCity is dedicated to:
 
 [![Webpage Preview](https://i.postimg.cc/jdMk7w4G/Teaser-Preview.png)](https://postimg.cc/nCQk8L5k)
 
-*Coming soon: Public demo deployment. Stay tuned!*
+The static map in [web/](web/README.md) publishes to https://antonioamartinez.github.io/Green-City/ through GitHub Pages, once Pages is set to deploy from GitHub Actions (Settings > Pages).
 
 ---
 
@@ -117,8 +117,8 @@ GreenCity is dedicated to:
 ## ⚙️ Tech Stack
 
 - **Machine Learning:** PyTorch, VGG-16, DeepForest (RetinaNet), U-Net
-- **Geospatial:** GDAL, Rasterio, Shapely, GeoPandas
-- **Frontend:** Leaflet.js, Mapbox GL, Bootstrap
+- **Geospatial:** GDAL, Rasterio, Shapely, GeoPandas, tippecanoe
+- **Frontend:** MapLibre GL JS and PMTiles (static map), Leaflet.js and Bootstrap (Flask app)
 - **Imagery:** Google Earth Engine, ArcGIS, OpenStreetMap
 - **Lidar:** USGS 3DEP point clouds (Entwine Point Tiles on AWS), laspy
 
@@ -152,6 +152,8 @@ Each component installs and runs on its own.
    python application.py
    ```
    Open `http://localhost:5000`. Set `FLASK_DEBUG=1` to turn on the debugger. The app needs about 1 GB of memory and takes around 10 seconds to load the data. To keep the data somewhere else, set `GREENCITY_DATA_DIR` to a folder or `GREENCITY_DATA_URL` to a web address that serves the same four file names.
+
+5. **Static map (MapLibre, no server code):** the page in `web/` reads prebuilt tiles and tables from `web/data/`. How to rebuild them and run the page locally is in [web/README.md](web/README.md).
 
 ---
 

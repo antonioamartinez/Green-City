@@ -1,0 +1,47 @@
+{
+  "built": "2026-12-14",
+  "bounds": [
+    -118.19824,
+    34.1173,
+    -118.06563,
+    34.25155
+  ],
+  "datasets": {
+    "inventory": {
+      "label": "City street tree inventory",
+      "about": "Street trees in the City of Pasadena's public tree inventory.",
+      "total": 57070
+    },
+    "detected": {
+      "label": "Trees detected in imagery",
+      "about": "Tree locations found in 0.6 m aerial imagery by the VGG16 point model.",
+      "total": 246082
+    }
+  },
+  "breaks": {
+    "inventory_per_ha": [
+      3.0,
+      10.0,
+      13.0,
+      15.0,
+      19.0
+    ],
+    "detected_per_ha": [
+      18.0,
+      30.0,
+      35.0,
+      40.0,
+      45.0
+    ],
+    "canopy_pct": [
+      8.0,
+      16.0,
+      20.0,
+      30.0,
+      35.0
+    ]
+  },
+  "canopy_total_ha": 1765.35,
+  "canopy_model": "canopy_detection/canopy_unet.pt (U-Net, F1 0.67 against 2023 USGS lidar canopy)",
+  "area": "hectares in EPSG:3310 (California Albers, equal area)"
+}

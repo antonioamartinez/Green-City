@@ -32,3 +32,10 @@ jobs:
           cache-dependency-path: deployment/greencityEc2/requirements-test.txt
       - run: pip install -r deployment/greencityEc2/requirements-test.txt
       - run: pytest deployment/greencityEc2/tests -v
+
+  web-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Checks the static map's tree counts and canopy maths against web/data.
+      - run: node --test web/test/*.test.mjs
