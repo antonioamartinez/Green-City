@@ -85,6 +85,16 @@ def test_home_page_renders(client):
     assert b"<html" in response.data.lower()
 
 
+def test_home_page_is_the_map(client):
+    # README says to open localhost:5000 for the map, and Render's health check
+    # hits /, so / serves the map page that uses this app's API, not a starter page.
+    response = client.get("/")
+    assert response.status_code == 200
+    assert b'id="map"' in response.data
+    assert b"greencityServer.js" in response.data
+    assert response.data == client.get("/srv").data
+
+
 def test_density_counts_trees_in_block(client):
     response = client.get("/api/get_density?models=training")
     assert response.status_code == 200
