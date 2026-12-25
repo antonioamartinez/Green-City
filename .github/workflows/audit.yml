@@ -1,0 +1,27 @@
+name: Dependency audit
+
+# Fails when a package the web app runs on has a known vulnerability.
+# The weekly run catches advisories published after the last change here.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "41 14 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit==2.10.1
+      # The research scripts' requirements (torch, DeepForest) are not deployed
+      # and are not checked here.
+      - run: pip-audit -r deployment/greencityEc2/requirements.txt

@@ -1,13 +1,15 @@
 # What application.py needs to run, pinned to the versions the app was built with.
+# Flask, Werkzeug, geopandas and requests were raised to releases that fix
+# known vulnerabilities; .github/workflows/audit.yml checks this file.
 # gunicorn serves the app on Elastic Beanstalk.
-Flask==3.0.3
-Werkzeug==3.0.3
+Flask==3.1.3
+Werkzeug==3.1.9
 flask-cors==6.0.1
-geopandas==1.1.0
+geopandas==1.1.4
 shapely==2.1.1
 pyproj==3.7.1
 pyogrio==0.11.0
 pandas==2.2.2
 numpy==1.26.4
-requests==2.32.3
+requests==2.33.1
 gunicorn==23.0.0
