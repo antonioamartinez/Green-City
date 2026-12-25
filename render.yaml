@@ -11,8 +11,9 @@ services:
     rootDir: deployment/greencityEc2
     buildCommand: pip install -r requirements.txt
     # One worker, so the map data is loaded once. Loading takes a while on the
-    # free plan's CPU, hence the long timeout.
-    startCommand: gunicorn --workers 1 --timeout 300 --bind 0.0.0.0:$PORT application:application
+    # free plan's CPU, hence the long timeout. --access-logfile - writes one
+    # line per request to the service's log in the Render dashboard.
+    startCommand: gunicorn --workers 1 --timeout 300 --access-logfile - --bind 0.0.0.0:$PORT application:application
     healthCheckPath: /
     autoDeployTrigger: "off"
     envVars:

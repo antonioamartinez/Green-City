@@ -1,5 +1,5 @@
 from flask import Flask, Response, jsonify, request, abort, render_template
-import ctypes, gc, json, os
+import ctypes, gc, json, logging, os
 import pandas as pd
 import numpy as np
 import geopandas as gpd
@@ -7,6 +7,14 @@ from pathlib import Path
 from flask_cors import CORS
 from shapely.geometry import shape
 import requests
+from werkzeug.exceptions import HTTPException
+
+# Log lines go to stderr, which gunicorn and Render keep. LOG_LEVEL=DEBUG for more.
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+logger = logging.getLogger("greencity")
 
 app = Flask(__name__)
 application = app  # Elastic Beanstalk looks for a callable named "application"
@@ -30,12 +38,12 @@ def read_geojson(name):
     """Load one GeoJSON file from DATA_URL if it is set, otherwise from DATA_DIR."""
     if DATA_URL:
         url = DATA_URL.rstrip("/") + "/" + name
-        print(f"Loading {url} ...")
+        logger.info("Loading %s", url)
         response = requests.get(url, headers=headers, timeout=120)
         response.raise_for_status()
         return response.json()
     path = DATA_DIR / name
-    print(f"Loading {path} ...")
+    logger.info("Loading %s", path)
     with open(path, "rb") as f:
         raw = f.read()
     check_not_lfs_pointer(path, raw)
@@ -63,7 +71,7 @@ def read_frame(name, crs):
         props = [feature["properties"] for feature in geojson["features"]]
         return gpd.GeoDataFrame(props, geometry=geoms, crs=f"EPSG:{crs}")
     path = DATA_DIR / name
-    print(f"Loading {path} ...")
+    logger.info("Loading %s", path)
     with open(path, "rb") as f:
         check_not_lfs_pointer(path, f.read(len(LFS_POINTER)))
     frame = gpd.read_file(path, engine="pyogrio")
@@ -107,7 +115,7 @@ def load_blocks():
     return blocks, blocks_proj
 
 def process_model(file, model, tree_type, blocks, blocks_proj, crs):
-    print(f"Processing model '{model}' from file '{file}' (treeType={tree_type}) ...")
+    logger.info("Processing model %s from %s (treeType=%s)", model, file, tree_type)
     trees = read_frame(file, crs)
     #trees = gpd.read_file(os.path.join(geojson_dir, file), engine="fiona")
     if str(crs) != "4326":
@@ -127,7 +135,7 @@ def process_model(file, model, tree_type, blocks, blocks_proj, crs):
     blocks_proj["treeCount"] = blocks_proj.index.map(tree_counts).fillna(0).astype(int)
     blocks_proj["density"] = (blocks_proj["treeCount"] / blocks_proj["areaSqM"]) * 10000
 
-    print(f"Finished processing model '{model}'.")
+    logger.info("Finished processing model %s", model)
     return {
         "density": dict(zip(blocks_proj["OBJECTID"], blocks_proj["density"])),
         "count": dict(zip(blocks_proj["OBJECTID"], blocks_proj["treeCount"])),
@@ -447,6 +455,28 @@ def block_report():
         with_shapes = gpd.GeoDataFrame(report, geometry=blocks.geometry, crs=blocks.crs)
         return _geojson_response(json.loads(with_shapes.to_json()), "greencity_block_report.geojson")
     return _csv_response(report, "greencity_block_report.csv")
+
+
+# Errors under /api/ come back as JSON, like the errors the routes return
+# themselves. Page routes keep Flask's HTML error pages.
+@app.errorhandler(HTTPException)
+def _http_error(err):
+    if not request.path.startswith("/api/"):
+        return err
+    response = err.get_response()  # keeps headers such as Allow on a 405
+    response.set_data(json.dumps({"error": err.description}))
+    response.content_type = "application/json"
+    return response
+
+
+@app.errorhandler(Exception)
+def _unhandled_error(err):
+    if app.debug:
+        raise err
+    logger.exception("Unhandled error on %s %s", request.method, request.path)
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Internal server error"}), 500
+    return "Internal server error", 500
 
 
 @app.route("/")
