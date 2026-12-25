@@ -32,9 +32,12 @@ Flask app showed for the same trees.
 | Path | What it is |
 | --- | --- |
 | `index.html`, `css/`, `js/` | the page |
+| `404.html` | the page GitHub Pages shows for a missing address |
+| `sitemap.xml` | the page's address, for search engines |
+| `og-image.png` | the link preview picture, drawn by `scripts/build_og_image.py` |
 | `vendor/` | MapLibre GL JS 5.24.1, PMTiles 4.5.0, @mapbox/vector-tile 3.0.0, pbf 4.0.2 and @mapbox/point-geometry 1.1.0, copied from npm; licenses in `vendor/licenses/` |
 | `data/` | built by `scripts/build_web_data.py` |
-| `test/` | checks the counting and canopy maths against `data/` |
+| `test/` | checks the counting and canopy maths against `data/`, and the page's preview, search and accessibility markup |
 
 ## Rebuilding the data
 
@@ -52,6 +55,7 @@ python scripts/build_web_data.py \
     --geojson_dir deployment/greencityEc2/geojson \
     --tile_dir tree_point_prediction/pasadena_tiles_2048_32/images \
     --canopy_masks canopy_run/masks
+python scripts/build_og_image.py
 node --test web/test/*.test.mjs
 ```
 
