@@ -102,6 +102,11 @@ GreenCity is dedicated to:
 
 The static map in [web/](web/README.md) publishes to https://antonioamartinez.github.io/Green-City/ through GitHub Pages, once Pages is set to deploy from GitHub Actions (Settings > Pages).
 
+### Rolling back a bad deploy
+
+- **Static map (GitHub Pages):** revert the commit on `main` (`git revert <sha>` and push, or Revert on the merged pull request). The Pages workflow runs for any change under `web/` and publishes the reverted files. A build whose tests fail never publishes, so the last good site stays up.
+- **Flask app (Render):** in the Render dashboard, open the service's Events, find the last good deploy and choose Rollback. Then revert the commit on `main`, or the next Manual Deploy brings the bad code back.
+
 ---
 
 ## 🔮 Roadmap
@@ -151,7 +156,7 @@ Each component installs and runs on its own.
    pip install -r requirements.txt
    python application.py
    ```
-   Open `http://localhost:5000`. Set `FLASK_DEBUG=1` to turn on the debugger. The app needs about 1 GB of memory and takes around 10 seconds to load the data. To keep the data somewhere else, set `GREENCITY_DATA_DIR` to a folder or `GREENCITY_DATA_URL` to a web address that serves the same four file names.
+   Open `http://localhost:5000`. Set `FLASK_DEBUG=1` to turn on the debugger and `LOG_LEVEL=DEBUG` for more log detail. API errors come back as JSON with an `error` field. The app needs about 1 GB of memory and takes around 10 seconds to load the data. To keep the data somewhere else, set `GREENCITY_DATA_DIR` to a folder or `GREENCITY_DATA_URL` to a web address that serves the same four file names.
 
 5. **Static map (MapLibre, no server code):** the page in `web/` reads prebuilt tiles and tables from `web/data/`. How to rebuild them and run the page locally is in [web/README.md](web/README.md).
 
@@ -164,7 +169,8 @@ Whether you’re a developer, data scientist, urban ecologist, or passionate res
 
 - Open issues or propose features
 - Send a pull request with a short before/after of what it changes
-- CI runs `ruff check .` (rules in `ruff.toml`) and a smoke test of the web app. Run the test locally with `pip install -r deployment/greencityEc2/requirements-test.txt` and `pytest deployment/greencityEc2/tests`.
+- CI runs `ruff check .` (rules in `ruff.toml`), the Flask app's tests and the static map's tests. Run them locally with `pip install -r deployment/greencityEc2/requirements-test.txt`, `pytest deployment/greencityEc2/tests` and `node --test web/test/*.test.mjs`.
+- `.github/workflows/audit.yml` runs `pip-audit -r deployment/greencityEc2/requirements.txt` on every pull request and weekly, and fails on any known vulnerability in the Flask app's packages.
 - Join discussions—help us shape the future of urban green equity!
 
 ---
