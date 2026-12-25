@@ -56,8 +56,8 @@ test("the page has a language, landmarks and a label on every control", () => {
   const withoutLabels = html.replace(/<label[\s>][\s\S]*?<\/label>/g, "");
   assert.doesNotMatch(withoutLabels, /<input[\s>]/);
   for (const img of html.match(/<img[^>]*>/g) ?? []) assert.ok(attr(img, "alt") !== undefined, img);
-  for (const button of html.match(/<button[^>]*>[^<]*<\/button>/g) ?? []) {
-    assert.ok(button.replace(/<[^>]+>/g, "").trim() || attr(button, "aria-label"), button);
+  for (const [button, text] of html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)) {
+    assert.ok(text.trim() || attr(button, "aria-label"), button);
   }
 });
 
