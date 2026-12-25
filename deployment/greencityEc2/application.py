@@ -7,7 +7,7 @@ from pathlib import Path
 from flask_cors import CORS
 from shapely.geometry import shape
 import requests
-from werkzeug.exceptions import HTTPException
+from werkzeug.exceptions import HTTPException, InternalServerError
 
 # Log lines go to stderr, which gunicorn and Render keep. LOG_LEVEL=DEBUG for more.
 logging.basicConfig(
@@ -476,7 +476,7 @@ def _unhandled_error(err):
     logger.exception("Unhandled error on %s %s", request.method, request.path)
     if request.path.startswith("/api/"):
         return jsonify({"error": "Internal server error"}), 500
-    return "Internal server error", 500
+    return InternalServerError(original_exception=err)
 
 
 @app.route("/")

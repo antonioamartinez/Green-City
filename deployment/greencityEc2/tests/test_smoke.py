@@ -208,3 +208,15 @@ def test_crash_in_an_api_route_is_a_logged_json_500(client, caplog):
     assert response.get_json() == {"error": "Internal server error"}
     assert "Unhandled error on GET /api/get_density" in caplog.text
     assert "ValueError: boom" in caplog.text
+
+
+def test_crash_in_a_page_route_keeps_the_html_500(client, caplog):
+    def boom():
+        raise ValueError("boom")
+
+    with mock.patch.dict(client.application.view_functions, {"client": boom}):
+        response = client.get("/client")
+    assert response.status_code == 500
+    assert response.mimetype == "text/html"
+    assert b"Internal Server Error" in response.data
+    assert "Unhandled error on GET /client" in caplog.text
