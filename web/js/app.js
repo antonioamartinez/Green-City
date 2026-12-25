@@ -38,6 +38,7 @@ const getJson = async (name) => {
   if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
   return r.json();
 };
+$("info").innerHTML = `<p class="hint">Loading the map data…</p>`;
 let meta, blocks;
 try {
   [meta, blocks] = await Promise.all([getJson("meta.json"), getJson("blocks.geojson")]);
@@ -46,6 +47,7 @@ try {
   throw err;
 }
 const datasetKeys = Object.keys(meta.datasets);
+showDefaultInfo();
 
 const map = new maplibregl.Map({
   container: "map",
@@ -76,10 +78,7 @@ function renderLegend() {
   $("legend").innerHTML = `<div class="legend-title">${m.label} (${m.unit})</div>${rows.join("")}`;
 }
 
-map.on("load", () => {
-  renderLegend();
-  showDefaultInfo();
-});
+map.on("load", renderLegend);
 
 // ----- controls -----
 

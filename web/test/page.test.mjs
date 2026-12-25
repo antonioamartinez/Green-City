@@ -68,3 +68,9 @@ test("missing pages get a 404 page that links home with absolute paths", () => {
     assert.ok(href.startsWith("/Green-City/"), `relative link ${href} breaks on nested paths`);
   }
 });
+
+test("with JavaScript off the info panel shows only the noscript note", () => {
+  const info = html.match(/<section id="info"[^>]*>([\s\S]*?)<\/section>/)[1];
+  assert.equal(info.replace(/<noscript>[\s\S]*?<\/noscript>/, "").trim(), "");
+  assert.match(info, /<noscript>/);
+});
