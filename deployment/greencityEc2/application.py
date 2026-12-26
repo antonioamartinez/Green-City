@@ -481,7 +481,7 @@ def _unhandled_error(err):
 
 @app.route("/")
 def home():
-    return render_template("index.html")
+    return render_template("indexServer.html")
 
 @app.route('/client')
 def client():
