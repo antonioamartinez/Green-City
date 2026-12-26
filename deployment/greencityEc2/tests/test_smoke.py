@@ -153,3 +153,70 @@ def test_pages_do_not_load_data_from_other_hosts():
     for page in pages:
         text = page.read_text(encoding="utf-8", errors="ignore")
         assert "carolsun" not in text, page.name
+
+
+# The app has no accounts and changes nothing: every route is public and
+# read-only. A new route fails this test until it is added here on purpose,
+# which is the moment to decide whether it needs auth or a rate limit.
+PUBLIC_ROUTES = {
+    "/": {"GET"},
+    "/client": {"GET"},
+    "/srv": {"GET"},
+    "/static/<path:filename>": {"GET"},
+    "/api/get_filtered_trees": {"GET", "POST"},
+    "/api/get_density": {"GET", "POST"},
+    "/api/download_trees": {"GET", "POST"},
+    "/api/report": {"GET"},
+}
+
+
+def test_every_route_is_a_known_public_route(client):
+    routes = {
+        rule.rule: rule.methods - {"HEAD", "OPTIONS"}
+        for rule in client.application.url_map.iter_rules()
+    }
+    assert routes == PUBLIC_ROUTES
+
+
+def test_unknown_api_route_is_a_json_404(client):
+    response = client.get("/api/nope")
+    assert response.status_code == 404
+    assert response.is_json
+    assert "error" in response.get_json()
+
+
+def test_wrong_method_is_a_json_405(client):
+    response = client.delete("/api/report")
+    assert response.status_code == 405
+    assert response.get_json()["error"]
+    assert "GET" in response.headers["Allow"]
+
+
+def test_unknown_page_keeps_the_html_404(client):
+    response = client.get("/nope")
+    assert response.status_code == 404
+    assert response.mimetype == "text/html"
+
+
+def test_crash_in_an_api_route_is_a_logged_json_500(client, caplog):
+    def boom():
+        raise ValueError("boom")
+
+    with mock.patch.dict(client.application.view_functions, {"get_density": boom}):
+        response = client.get("/api/get_density?models=training")
+    assert response.status_code == 500
+    assert response.get_json() == {"error": "Internal server error"}
+    assert "Unhandled error on GET /api/get_density" in caplog.text
+    assert "ValueError: boom" in caplog.text
+
+
+def test_crash_in_a_page_route_keeps_the_html_500(client, caplog):
+    def boom():
+        raise ValueError("boom")
+
+    with mock.patch.dict(client.application.view_functions, {"client": boom}):
+        response = client.get("/client")
+    assert response.status_code == 500
+    assert response.mimetype == "text/html"
+    assert b"Internal Server Error" in response.data
+    assert "Unhandled error on GET /client" in caplog.text

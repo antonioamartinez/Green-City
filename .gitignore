@@ -161,6 +161,7 @@ tests/data/*
 docs/user_guide/deepforestr.md
 
 *.xml
+!web/sitemap.xml
 runs/
 *.csv
 # ─── virtual environments ─────────────────────────────

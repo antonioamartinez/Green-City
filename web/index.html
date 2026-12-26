@@ -5,7 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GreenCity: Pasadena urban tree canopy</title>
   <meta name="description" content="Tree canopy, tree counts and tree density for every census block in Pasadena, CA.">
+  <link rel="canonical" href="https://antonioamartinez.github.io/Green-City/">
   <link rel="icon" href="favicon.ico">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="GreenCity: Pasadena urban tree canopy">
+  <meta property="og:description" content="Tree canopy, tree counts and tree density for every census block in Pasadena, CA.">
+  <meta property="og:url" content="https://antonioamartinez.github.io/Green-City/">
+  <meta property="og:image" content="https://antonioamartinez.github.io/Green-City/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Pasadena census blocks shaded from pale yellow to dark green by tree canopy cover.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    "name": "GreenCity: Pasadena urban tree canopy",
+    "description": "Tree canopy cover, detected tree counts and street tree counts for every 2010 census block in Pasadena, CA. Canopy comes from a U-Net run on 0.6 m aerial imagery and trees from a VGG16 point model, alongside the city's street tree inventory.",
+    "url": "https://antonioamartinez.github.io/Green-City/",
+    "isAccessibleForFree": true,
+    "spatialCoverage": { "@type": "Place", "name": "Pasadena, California" },
+    "creator": [
+      { "@type": "Person", "name": "Fengchen Liu" },
+      { "@type": "Person", "name": "Antonio Martinez" },
+      { "@type": "Person", "name": "Richard Oldham" },
+      { "@type": "Person", "name": "Ming-hwei Carol Sun" }
+    ],
+    "distribution": [
+      { "@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": "https://antonioamartinez.github.io/Green-City/data/block_report.csv" },
+      { "@type": "DataDownload", "encodingFormat": "application/geo+json", "contentUrl": "https://antonioamartinez.github.io/Green-City/data/blocks.geojson" }
+    ]
+  }
+  </script>
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
   <link rel="stylesheet" href="css/style.css">
   <script src="vendor/maplibre-gl.js"></script>
@@ -13,7 +44,7 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <div id="map" aria-label="Map of Pasadena"></div>
+  <main id="map" aria-label="Map of Pasadena"></main>
 
   <aside id="panel">
     <header>
@@ -23,8 +54,8 @@
     </header>
 
     <div id="panel-body">
-      <section>
-        <h2>Color blocks by</h2>
+      <section role="radiogroup" aria-labelledby="metric-heading">
+        <h2 id="metric-heading">Color blocks by</h2>
         <label><input type="radio" name="metric" value="canopy_pct" checked> Canopy cover (%)</label>
         <label><input type="radio" name="metric" value="detected_per_ha"> Detected trees per hectare</label>
         <label><input type="radio" name="metric" value="inventory_per_ha"> Street trees per hectare</label>
@@ -40,8 +71,8 @@
         <p class="hint">Trees show from zoom 13 up.</p>
       </section>
 
-      <section>
-        <h2>Basemap</h2>
+      <section role="radiogroup" aria-labelledby="basemap-heading">
+        <h2 id="basemap-heading">Basemap</h2>
         <label><input type="radio" name="basemap" value="satellite" checked> Satellite</label>
         <label><input type="radio" name="basemap" value="streets"> Streets</label>
         <label><input type="radio" name="basemap" value="terrain"> Terrain</label>
@@ -50,14 +81,16 @@
       <section>
         <h2>Measure an area</h2>
         <div class="tools">
-          <button type="button" id="tool-block" class="active">Census block</button>
-          <button type="button" id="tool-box">100 acre box</button>
-          <button type="button" id="tool-view">Current view</button>
+          <button type="button" id="tool-block" class="active" aria-pressed="true">Census block</button>
+          <button type="button" id="tool-box" aria-pressed="false">100 acre box</button>
+          <button type="button" id="tool-view" aria-pressed="false">Current view</button>
         </div>
         <p class="hint" id="tool-hint">Click a census block.</p>
       </section>
 
-      <section id="info" aria-live="polite"></section>
+      <section id="info" aria-live="polite">
+        <noscript><p>The map needs JavaScript turned on.</p></noscript>
+      </section>
 
       <section>
         <h2>Downloads</h2>

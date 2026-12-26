@@ -33,11 +33,21 @@ protocol.add(treeArchive);
 protocol.add(canopyArchive);
 const tileGetter = (archive) => async (z, x, y) => (await archive.getZxy(z, x, y))?.data;
 
-const [meta, blocks] = await Promise.all([
-  fetch(dataUrl("meta.json")).then((r) => r.json()),
-  fetch(dataUrl("blocks.geojson")).then((r) => r.json()),
-]);
+const getJson = async (name) => {
+  const r = await fetch(dataUrl(name));
+  if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+  return r.json();
+};
+$("info").innerHTML = `<p class="hint">Loading the map data…</p>`;
+let meta, blocks;
+try {
+  [meta, blocks] = await Promise.all([getJson("meta.json"), getJson("blocks.geojson")]);
+} catch (err) {
+  $("info").innerHTML = `<h2>The map data didn't load</h2><p>Check the connection and reload the page.</p>`;
+  throw err;
+}
 const datasetKeys = Object.keys(meta.datasets);
+showDefaultInfo();
 
 const map = new maplibregl.Map({
   container: "map",
@@ -68,10 +78,7 @@ function renderLegend() {
   $("legend").innerHTML = `<div class="legend-title">${m.label} (${m.unit})</div>${rows.join("")}`;
 }
 
-map.on("load", () => {
-  renderLegend();
-  showDefaultInfo();
-});
+map.on("load", renderLegend);
 
 // ----- controls -----
 
@@ -119,7 +126,10 @@ const TOOL_HINTS = {
 };
 function setTool(next) {
   tool = next;
-  for (const t of ["block", "box", "view"]) $(`tool-${t}`).classList.toggle("active", t === tool);
+  for (const t of ["block", "box", "view"]) {
+    $(`tool-${t}`).classList.toggle("active", t === tool);
+    $(`tool-${t}`).setAttribute("aria-pressed", String(t === tool));
+  }
   $("tool-hint").textContent = TOOL_HINTS[tool];
   clearSelection();
   if (tool === "view") measureView();
