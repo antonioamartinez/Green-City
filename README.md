@@ -46,23 +46,23 @@ GreenCity is dedicated to:
 
 ## 🛠️ Features
 
-### 💡 Intelligent Detection
+### 💡 Detection
 
-- **Automated tree and canopy detection** with deep learning
-- **Satellite & aerial imagery support** (Google Earth Engine, ArcGIS, more)
-- **Multi-resolution analysis** (60cm to 10cm aerials)
+- Three models find trees and canopy in 0.6 m aerial imagery of Pasadena: a VGG-16 point model for tree locations, DeepForest (RetinaNet) for crown boxes and a U-Net for canopy cover.
+- The ingest notebook in [image_enhancement](image_enhancement/README.md) pulls NAIP image chips from Google Earth Engine for training.
+- The DeepForest layers from 10 cm imagery are switched off in the Flask app's code, so both maps show 0.6 m results only.
 
-### 🗺️ Interactive Mapping
+### 🗺️ Maps
 
-- **Browser-based explorer:** Visualize tree locations, canopy gaps, and environmental metrics
-- **Census block & street-level modes:** Analyze equity down to the block
-- **Live metrics:** Canopy coverage, carbon sequestration, heat island data
+- **Static map** ([web/](web/README.md), published by the Pages workflow): colors Pasadena's census blocks by canopy cover, detected trees per hectare or street trees per hectare, with the U-Net canopy outlines, the detected trees and the city's street tree inventory on top. Basemaps are satellite, streets and terrain.
+- **Measuring on the static map:** pick a census block, place a 100 acre box or use the current view to get its area, tree counts, trees per hectare and canopy cover.
+- **Benefit estimates:** each selection also shows CO₂ and PM2.5 figures from flat rates (10 kg CO₂ and 0.015 kg PM2.5 per tree a year, 4.7 kg PM2.5 per hectare of canopy). The page multiplies the tree count and canopy area by those rates; no carbon or air quality model runs. Neither map has heat island or temperature data.
+- **Flask app** ([deployment/greencityEc2](deployment/greencityEc2/application.py)): a Leaflet map of the same blocks where the street tree inventory, the VGG-16 points and the DeepForest boxes can be shown together to compare them.
 
-### 📊 Reporting & Analysis
+### 📊 Downloads
 
-- **Compare multiple ML models** side-by-side
-- **Flexible overlays:** Carbon, temperature, air quality (coming soon)
-- **Future-ready:** Downloadable reports & open data export
+- The static map offers a census block report (CSV) and the blocks with their figures (GeoJSON), and the trees inside a box or view as GeoJSON or CSV.
+- The Flask app has a block report for the shown layers and the trees inside a selection, each as CSV or GeoJSON.
 
 ---
 
@@ -86,7 +86,6 @@ GreenCity is dedicated to:
 | Crown Detection       | 88% recall (with enhancement)   |
 | Canopy Cover (U-Net, 60 cm) | F1 0.67, 3.8 pp cover error vs lidar on 65 test tiles (DeepForest boxes: F1 0.12) |
 | Image Resolution      | 10cm/pixel imagery = best acc.  |
-| User Usability        | 92% found UI intuitive (survey) |
 
 ### Lessons Learned
 
